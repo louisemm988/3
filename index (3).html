@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高难度迷宫游戏 (WASD控制)</title>
+    <style>
+        body {
+            background-color: #121212;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        h1 {
+            margin: 10px 0;
+            color: #00ffcc;
+            text-shadow: 0 0 10px #00ffcc;
+        }
+        p {
+            margin: 5px 0 15px 0;
+            color: #aaaaaa;
+        }
+        #game-container {
+            position: relative;
+            background-color: #000;
+            border: 2px solid #333;
+            box-shadow: 0 0 20px rgba(0, 255, 204, 0.2);
+        }
+        canvas {
+            display: block;
+        }
+        button {
+            margin-top: 20px;
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #00ffcc;
+            color: #121212;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+        button:hover {
+            background-color: #00ccaa;
+            box-shadow: 0 0 10px #00ffcc;
+        }
+        #win-message {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.85);
+            padding: 30px;
+            border: 2px solid #00ffcc;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 24px;
+            color: #00ffcc;
+            box-shadow: 0 0 20px #00ffcc;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>深渊迷宫</h1>
+    <p>使用键盘 <b>W A S D</b> 移动。从绿色起点走到红色终点！</p>
+
+    <div id="game-container">
+        <canvas id="mazeCanvas"></canvas>
+        <div id="win-message">
+            🎉 你逃出了迷宫！<br>
+            <button onclick="initGame()">再挑战一次</button>
+        </div>
+    </div>
+
+    <button onclick="initGame()">生成新迷宫</button>
+
+    <script>
+        const canvas = document.getElementById('mazeCanvas');
+        const ctx = canvas.getContext('2d');
+        const winMessage = document.getElementById('win-message');
+
+        // 迷宫设置 (必须是奇数，数字越大越难)
+        const cols = 51; 
+        const rows = 51;
+        const cellSize = 12; // 每个格子的大小(像素)
+
+        canvas.width = cols * cellSize;
+        canvas.height = rows * cellSize;
+
+        let grid = [];
+        let player = { x: 1, y: 1 };
+        let endPoint = { x: cols - 2, y: rows - 2 };
+        let gameActive = true;
+
+        // 初始化游戏
+        function initGame() {
+            winMessage.style.display = 'none';
+            player = { x: 1, y: 1 };
+            gameActive = true;
+            generateMaze();
+            draw();
+        }
+
+        // 使用 DFS 算法生成随机迷宫
+        function generateMaze() {
+            // 初始化网格，1代表墙壁，0代表路径
+            grid = Array(rows).fill().map(() => Array(cols).fill(1));
+            
+            let stack = [];
+            let start = { x: 1, y: 1 };
+            grid[start.y][start.x] = 0;
+            stack.push(start);
+
+            while (stack.length > 0) {
+                let current = stack.pop();
+                let neighbors = getUnvisitedNeighbors(current.x, current.y);
+
+                if (neighbors.length > 0) {
+                    stack.push(current);
+                    
+                    // 随机选择一个邻居
+                    let next = neighbors[Math.floor(Math.random() * neighbors.length)];
+                    
+                    // 打通当前格子和下一个格子之间的墙
+                    grid[current.y + (next.y - current.y) / 2][current.x + (next.x - current.x) / 2] = 0;
+                    grid[next.y][next.x] = 0; // 将下一个格子标记为路径
+                    
+                    stack.push(next);
+                }
+            }
+            
+            // 确保终点是通的
+            grid[endPoint.y][endPoint.x] = 0;
+        }
+
+        // 获取未访问的邻居节点（步长为2，用于保证墙壁厚度）
+        function getUnvisitedNeighbors(x, y) {
+            let neighbors = [];
+            if (y > 2 && grid[y - 2][x] === 1) neighbors.push({ x: x, y: y - 2 }); // 上
+            if (y < rows - 2 && grid[y + 2][x] === 1) neighbors.push({ x: x, y: y + 2 }); // 下
+            if (x > 2 && grid[y][x - 2] === 1) neighbors.push({ x: x - 2, y: y }); // 左
+            if (x < cols - 2 && grid[y][x + 2] === 1) neighbors.push({ x: x + 2, y: y }); // 右
+            return neighbors;
+        }
+
+        // 绘制迷宫和玩家
+        function draw() {
+            // 清空画布
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 画迷宫
+            for (let y = 0; y < rows; y++) {
+                for (let x = 0; x < cols; x++) {
+                    if (grid[y][x] === 1) {
+                        ctx.fillStyle = '#222222'; // 墙壁颜色
+                        ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+                        // 给墙壁加点边框立体感
+                        ctx.strokeStyle = '#111111';
+                        ctx.strokeRect(x * cellSize, y * cellSize, cellSize, cellSize);
+                    }
+                }
+            }
+
+            // 画起点 (绿色)
+            ctx.fillStyle = '#00ff00';
+            ctx.fillRect(1 * cellSize, 1 * cellSize, cellSize, cellSize);
+
+            // 画终点 (红色)
+            ctx.fillStyle = '#ff0044';
+            ctx.fillRect(endPoint.x * cellSize, endPoint.y * cellSize, cellSize, cellSize);
+
+            // 画玩家 (青蓝色)
+            ctx.fillStyle = '#00ffcc';
+            ctx.beginPath();
+            ctx.arc(
+                player.x * cellSize + cellSize / 2, 
+                player.y * cellSize + cellSize / 2, 
+                cellSize / 2.5, 
+                0, Math.PI * 2
+            );
+            ctx.fill();
+        }
+
+        // 键盘控制移动 (W, A, S, D)
+        window.addEventListener('keydown', (e) => {
+            if (!gameActive) return;
+
+            let nextX = player.x;
+            let nextY = player.y;
+
+            // 监听 WASD 大小写均可
+            switch (e.key.toLowerCase()) {
+                case 'w': nextY--; break; // 上
+                case 's': nextY++; break; // 下
+                case 'a': nextX--; break; // 左
+                case 'd': nextX++; break; // 右
+                default: return; // 忽略其他按键
+            }
+
+            // 碰撞检测：检查目标位置是否是路径 (0)
+            if (grid[nextY][nextX] === 0) {
+                player.x = nextX;
+                player.y = nextY;
+                draw();
+
+                // 检查是否到达终点
+                if (player.x === endPoint.x && player.y === endPoint.y) {
+                    gameActive = false;
+                    winMessage.style.display = 'block';
+                }
+            }
+        });
+
+        // 启动游戏
+        initGame();
+    </script>
+</body>
+</html>
